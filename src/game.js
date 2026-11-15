@@ -82,6 +82,7 @@ export class Game {
     this.scene.add(this.skyLight);
     this._skyColor = new THREE.Color();
     this._sunsetColor = new THREE.Color();
+    this._ozoneColor = new THREE.Color(0xd865c8);
 
     // 3. Solar system + body registry + targeting
     this.totalSimTime = 0;
@@ -319,7 +320,11 @@ export class Game {
       // Deterministic per-planet variation in how bright the sky glow is
       const variation = 0.7 + 0.6 * ((((body.terrainProfile.seedNum >>> 0) * 2654435761) >>> 0) / 4294967296);
       const twilight = 1 - THREE.MathUtils.smoothstep(Math.abs(sun), 0.0, 0.35);
+      const twilightPeak = THREE.MathUtils.smoothstep(sun, -0.15, 0.02) * (1 - THREE.MathUtils.smoothstep(sun, 0.02, 0.28));
       this._skyColor.setHex(atmo.color).lerp(this._sunsetColor.setHex(atmo.sunsetColor ?? atmo.color), twilight * 0.7);
+      if (twilightPeak > 0.01) {
+        this._skyColor.lerp(this._ozoneColor, twilightPeak * 0.25);
+      }
       const strength = Math.min(1.1, density * variation);
 
       // Tint sky glow with planetshine in the primary color

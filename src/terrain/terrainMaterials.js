@@ -3,9 +3,9 @@ import { applyCelestialShadows } from '../visuals/shadows.js';
 
 // Cheap 3D value noise shared by the terrain and lava shaders
 // Radius (units) of the on-foot water effects around the camera (1 unit = 100 m)
-// Translucent at player's feet (< 2.5 m), smoothly transitions to 100% opaque by 8 m
-const WATER_FX_NEAR = 0.025;
-const WATER_FX_FAR = 0.08;
+// Crystal clear near player (up to 8 m), smoothly transitions to 100% opaque by 50 m
+const WATER_FX_NEAR = 0.08;
+const WATER_FX_FAR = 0.50;
 
 const GLSL_VALUE_NOISE = /* glsl */`
   float tnHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -149,8 +149,8 @@ export function createLiquidMaterial(profile) {
     };
     mat.userData.terrainUniforms = uniforms;
 
-    // Translucency and gentle wave normals only exist in a small bubble around the camera (< 8 m):
-    // full effect at player's feet (< 2.5 m), smoothly transitions to 100% opaque by 8 m.
+    // Translucency and gentle wave normals only exist in a smooth bubble around the camera (< 50 m):
+    // full effect near player (< 8 m), smoothly transitions to 100% opaque by 50 m.
     // Beyond that, the water is completely solid and opaque, preventing any see-through planet artifacts.
     const waterGlsl = `
       uniform float uTime;
@@ -186,8 +186,9 @@ export function createLiquidMaterial(profile) {
         float camDist = length(vViewPosition);
         float waterFxAmt = uOnFoot > 0.001 ? waterFx(camDist) : 0.0;
         if (waterFxAmt > 0.001) {
-          // Fresnel factor: looking straight down is see-through, grazing angles reflect
-          float fresnel = pow(1.0 - max(0.0, dot(normalize(vNormal), normalize(vViewPosition))), 2.5);
+          // Fresnel factor: looking straight down is see-through, grazing angles reflect (viewDir is -vViewPosition)
+          float cosTheta = clamp(dot(normalize(vNormal), normalize(-vViewPosition)), 0.0, 1.0);
+          float fresnel = pow(1.0 - cosTheta, 4.5);
 
           // Analytic low-frequency wave phases (smooth, zero coordinate jitter)
           float t = uTime * 2.0;
@@ -195,15 +196,16 @@ export function createLiquidMaterial(profile) {
           float p2 = -vLiquidLocalPos.x * 11.0 + vLiquidLocalPos.z * 15.0 - t * 1.3;
           float waveShimmer = (sin(p1) + sin(p2)) * 0.025;
 
-          // Water tint highlight near shore
-          vec3 waterTint = diffuseColor.rgb * 1.25 + vec3(0.02, 0.07, 0.10);
-          diffuseColor.rgb = mix(diffuseColor.rgb, clamp(waterTint + waveShimmer, 0.0, 1.0), waterFxAmt * 0.5);
+          // Subtle water tint highlight near shore
+          vec3 waterTint = diffuseColor.rgb * 1.15 + vec3(0.02, 0.06, 0.08);
+          diffuseColor.rgb = mix(diffuseColor.rgb, clamp(waterTint + waveShimmer, 0.0, 1.0), waterFxAmt * 0.35);
 
-          // Translucency: ~0.42 looking down so the seabed shows, ~0.88 at grazing angles
-          float downAlpha = 0.42;
-          float footAlpha = mix(downAlpha, 0.88, fresnel);
+          // Clear water: 0.18 when looking down so seabed, rocks and submerged ships are clearly visible
+          // Grazing angles smoothly rise to reflect the sky
+          float downAlpha = 0.18;
+          float footAlpha = mix(downAlpha, 0.92, fresnel);
 
-          // Blend with distance: translucent right at player's feet, 100% opaque beyond WATER_FX_FAR
+          // Blend with distance: clear near player, smoothly transitions to 100% opaque by WATER_FX_FAR
           diffuseColor.a = mix(1.0, footAlpha, waterFxAmt);
         } else {
           // Beyond the near bubble, ocean is 100% solid and opaque everywhere

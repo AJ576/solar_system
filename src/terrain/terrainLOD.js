@@ -315,7 +315,9 @@ export class PlanetTerrain {
     const camDist = this._camLocal.length();
     if (camDist <= this.radius) return false;
     const peak = this.radius + Math.max(0, this.profile.maxElevation) * 1.25;
-    const visibleAngle = Math.acos(this.radius / camDist) + Math.acos(this.radius / peak);
+    // When near surface, visibleAngle must never shrink below ~80 deg (0.44 * PI)
+    // so the visible hemisphere and curved horizon always remain solid and watertight
+    const visibleAngle = Math.max(Math.PI * 0.44, Math.acos(this.radius / camDist) + Math.acos(this.radius / peak));
     const cosAngle = node.dir.dot(this._camDir);
     const angle = Math.acos(Math.max(-1, Math.min(1, cosAngle)));
     return angle - node.angle > visibleAngle;

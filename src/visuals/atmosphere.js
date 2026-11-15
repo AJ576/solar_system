@@ -29,6 +29,7 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
     uAtmoRadius: { value: atmoRadius },
     uColor: { value: new THREE.Color(config.color) },
     uSunsetColor: { value: new THREE.Color(config.sunsetColor ?? 0xff7a40) },
+    uStarColor: { value: new THREE.Color(config.starColor ?? 0xffffff) },
     uDensity: { value: config.density ?? 1.0 },
     uFalloff: { value: config.falloff ?? 3.5 },
     uSteps: { value: 10 },
@@ -56,6 +57,7 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
       uniform float uAtmoRadius;
       uniform vec3 uColor;
       uniform vec3 uSunsetColor;
+      uniform vec3 uStarColor;
       uniform float uDensity;
       uniform float uFalloff;
       uniform int uSteps;
@@ -100,6 +102,13 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
         // Precompute sun direction once per fragment instead of inside the 16-step inner loop
         vec3 sunDir = normalize(uSunPosition - (ro + uCenter));
 
+        // Relative extinction cross section: channels that scatter most into the sky (uColor)
+        // are extinguished fastest across long horizontal paths (e.g. blue first -> red sunset)
+        vec3 betaExt = normalize(max(uColor, vec3(0.08))) * 1.35;
+
+        // Stratospheric ozone absorption hue: enhances pink / magenta / violet twilight (Belt of Venus)
+        vec3 ozoneHue = mix(uSunsetColor, vec3(0.85, 0.38, 0.88), 0.35);
+
         float optical = 0.0;
         float dayAccum = 0.0;
         vec3 light = vec3(0.0);
@@ -113,19 +122,34 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
           optical += stepDepth;
 
           float cosSun = dot(p / r, sunDir);
-          // Soft terminator, and redder light where the sun is low
-          float day = smoothstep(-0.2, 0.15, cosSun);
-          float twilight = 1.0 - smoothstep(-0.05, 0.4, cosSun);
-          vec3 col = mix(uColor, uSunsetColor, twilight * 0.9);
+          // Soft terminator illumination
+          float day = smoothstep(-0.20, 0.15, cosSun);
 
-          light += col * day * stepDepth * exp(-optical * 0.6);
+          // Multi-stage dynamic twilight progression:
+          // 1) Smooth daylight-to-sunset transition
+          float twilight = 1.0 - smoothstep(-0.05, 0.38, cosSun);
+          // 2) Belt of Venus / ozone absorption band peaking right at the grazing terminator
+          float twilightPeak = smoothstep(-0.15, 0.02, cosSun) * (1.0 - smoothstep(0.02, 0.28, cosSun));
+
+          // Base color transitions into sunset, enriched with ozone pink/magenta
+          vec3 stepCol = mix(uColor, uSunsetColor, twilight * 0.88);
+          stepCol = mix(stepCol, ozoneHue, twilightPeak * 0.40);
+
+          // Wavelength-dependent vector extinction: 0 extra raymarch steps, 1 fast ALU instruction
+          vec3 extinction = exp(-optical * betaExt);
+
+          light += stepCol * uStarColor * day * stepDepth * extinction;
           dayAccum += day * stepDepth;
         }
 
-        // Rayleigh-ish phase plus a forward-scattering glow around the sun
+        // Rayleigh molecular phase + Henyey-Greenstein aerosol forward scattering
         vec3 sunDirCam = sunDir;
         float mu = dot(rd, sunDirCam);
-        float phase = 0.75 * (1.0 + mu * mu) + 0.6 * pow(max(mu, 0.0), 12.0);
+        float rayleigh = 0.75 * (1.0 + mu * mu);
+        const float g = 0.76;
+        const float g2 = g * g;
+        float hg = (1.0 - g2) / (4.0 * 3.14159265 * pow(max(1.0 + g2 - 2.0 * g * mu, 0.001), 1.5));
+        float phase = rayleigh * 0.65 + hg * 0.35;
 
         // Eclipse shadow calculated once per pixel at the atmosphere ray segment midpoint
         vec3 midPos = ro + rd * (0.5 * (t0 + t1)) + uCenter;
@@ -135,7 +159,7 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
         float pScatter = clamp((dot(rd, uPlanetshineDir) + 0.3) / 1.3, 0.0, 1.0);
         vec3 pLight = uPlanetshineColor * (pScatter * optical * 0.5);
 
-        vec3 color = (light * phase * 1.6 + pLight) * atmoShadow;
+        vec3 color = (light * phase * 2.2 + pLight) * atmoShadow;
         float dayFrac = optical > 0.0 ? (dayAccum / optical) * atmoShadow : 0.0;
         float alpha = (1.0 - exp(-optical * 1.2)) * mix(0.25, 0.9, dayFrac);
 
@@ -161,7 +185,12 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
   mesh.onBeforeRender = () => {
     mesh.getWorldPosition(uniforms.uCenter.value);
     uniforms.uPlanetCenter.value.copy(uniforms.uCenter.value);
-    if (sun) sun.getWorldPosition(uniforms.uSunPosition.value);
+    if (sun) {
+      sun.getWorldPosition(uniforms.uSunPosition.value);
+      if (sun.userData?.starColor) {
+        uniforms.uStarColor.value.copy(sun.userData.starColor);
+      }
+    }
   };
   return mesh;
 }

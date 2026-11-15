@@ -325,6 +325,7 @@ export function buildSolarSystemMeshes(systemData, scene) {
   });
   const starMesh = new THREE.Mesh(starGeo, starMat);
   starMesh.name = `Star_${systemData.star.name}`;
+  starMesh.userData.starColor = new THREE.Color(systemData.star.lightColor ?? systemData.star.color);
   systemGroup.add(starMesh);
 
   const glowTex = createGlowTexture();
@@ -439,7 +440,12 @@ export function buildSolarSystemMeshes(systemData, scene) {
       ? planetData.terrainProfile.atmosphere
       : PLANET_TYPE_CONFIGS[planetData.type]?.atmosphere;
     if (atmoConfig) {
-      atmoMesh = createAtmosphere({ planetRadius: planetData.radius, config: atmoConfig, sun: starMesh });
+      const starColor = systemData.star.lightColor ?? systemData.star.color;
+      atmoMesh = createAtmosphere({
+        planetRadius: planetData.radius,
+        config: { ...atmoConfig, starColor },
+        sun: starMesh
+      });
       atmoMesh.name = `Atmosphere_${planetData.name}`;
       planetGroup.add(atmoMesh);
     }
