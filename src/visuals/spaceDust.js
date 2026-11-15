@@ -84,6 +84,9 @@ export class SpaceDust {
 
     this._tempV = new THREE.Vector3();
     this._streakV = new THREE.Vector3();
+    this._lastShipPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+    this._lastSpeed = -1;
+    this._lastBoosting = false;
   }
 
   get count() {
@@ -127,6 +130,15 @@ export class SpaceDust {
 
     // Boost opacity and color intensity
     this.material.opacity = isBoosting ? 0.95 : THREE.MathUtils.lerp(0.35, 0.75, Math.min(1.0, speed / this.referenceSpeed));
+
+    // When ship is stationary and motionless, skip re-wrapping and re-uploading the 1,000-particle buffer
+    const distSq = this._lastShipPos.distanceToSquared(shipPosition);
+    if (distSq < 1e-6 && speed < 1e-4 && Math.abs(speed - this._lastSpeed) < 1e-4 && isBoosting === this._lastBoosting) {
+      return;
+    }
+    this._lastShipPos.copy(shipPosition);
+    this._lastSpeed = speed;
+    this._lastBoosting = isBoosting;
 
     const pos = this.linePositions;
     const pPos = this.particlePositions;

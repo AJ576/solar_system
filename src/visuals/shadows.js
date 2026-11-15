@@ -259,6 +259,8 @@ const _scratchPlanetColor = new THREE.Color();
 const _planetMoonshineColor = new THREE.Color();
 const _planetMoonshineDir = new THREE.Vector3();
 const _vMoonPlanetshineDir = new THREE.Vector3();
+const _pMaterialsScratch = [];
+const _mMaterialsScratch = [];
 
 const PLANET_ALBEDO_MAP = {
   'Gas Giant': 0.60,
@@ -446,15 +448,15 @@ export function updateCelestialShadows(systemMeshes, systemData) {
     const moons = entry.moons || [];
     const moonCount = Math.min(4, moons.length);
 
-    // Collect materials associated with this planet
-    const pMaterials = [];
+    // Collect materials associated with this planet (reuse scratch array to avoid GC allocations)
+    _pMaterialsScratch.length = 0;
     if (entry.terrainLOD) {
-      if (entry.terrainLOD.material) pMaterials.push(entry.terrainLOD.material);
-      if (entry.terrainLOD.liquidMaterial) pMaterials.push(entry.terrainLOD.liquidMaterial);
+      if (entry.terrainLOD.material) _pMaterialsScratch.push(entry.terrainLOD.material);
+      if (entry.terrainLOD.liquidMaterial) _pMaterialsScratch.push(entry.terrainLOD.liquidMaterial);
     }
-    if (entry.mesh?.material) pMaterials.push(entry.mesh.material);
-    if (entry.cloudMesh?.material) pMaterials.push(entry.cloudMesh.material);
-    if (entry.atmoMesh?.material) pMaterials.push(entry.atmoMesh.material);
+    if (entry.mesh?.material) _pMaterialsScratch.push(entry.mesh.material);
+    if (entry.cloudMesh?.material) _pMaterialsScratch.push(entry.cloudMesh.material);
+    if (entry.atmoMesh?.material) _pMaterialsScratch.push(entry.atmoMesh.material);
 
     // Ring properties
     const hasRings = !!(entry.data.hasRings && entry.data.ringProps && entry.ringMesh);
@@ -570,14 +572,14 @@ export function updateCelestialShadows(systemMeshes, systemData) {
         }
       }
 
-      const mMaterials = [];
-      if (moon.mesh?.material) mMaterials.push(moon.mesh.material);
+      _mMaterialsScratch.length = 0;
+      if (moon.mesh?.material) _mMaterialsScratch.push(moon.mesh.material);
       if (moon.terrainLOD) {
-        if (moon.terrainLOD.material) mMaterials.push(moon.terrainLOD.material);
-        if (moon.terrainLOD.liquidMaterial) mMaterials.push(moon.terrainLOD.liquidMaterial);
+        if (moon.terrainLOD.material) _mMaterialsScratch.push(moon.terrainLOD.material);
+        if (moon.terrainLOD.liquidMaterial) _mMaterialsScratch.push(moon.terrainLOD.liquidMaterial);
       }
-      for (let matIdx = 0; matIdx < mMaterials.length; matIdx++) {
-        const mu = mMaterials[matIdx].userData?.shadowUniforms;
+      for (let matIdx = 0; matIdx < _mMaterialsScratch.length; matIdx++) {
+        const mu = _mMaterialsScratch[matIdx].userData?.shadowUniforms;
         if (!mu) continue;
         mu.uSunPosition.value.copy(_starPos);
         mu.uSunRadius.value = starRadius;
@@ -594,8 +596,8 @@ export function updateCelestialShadows(systemMeshes, systemData) {
     }
 
     // Apply shadow and moonshine uniforms to planet materials
-    for (let mIdx = 0; mIdx < pMaterials.length; mIdx++) {
-      const mat = pMaterials[mIdx];
+    for (let mIdx = 0; mIdx < _pMaterialsScratch.length; mIdx++) {
+      const mat = _pMaterialsScratch[mIdx];
       const u = mat.userData?.shadowUniforms;
       if (!u) continue;
       u.uSunPosition.value.copy(_starPos);

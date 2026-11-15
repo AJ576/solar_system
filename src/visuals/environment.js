@@ -61,9 +61,10 @@ function createNebulaTexture() {
  * 3. High-contrast cinematic ambient light
  *
  * @param {THREE.Scene} scene - Three.js scene to add visual objects to
+ * @param {THREE.WebGLRenderer} [renderer] - Optional renderer to bake the skybox once
  * @returns {Object} Environment controller with references and a dispose() method
  */
-export function createEnvironment(scene) {
+export function createEnvironment(scene, renderer = null) {
   const envGroup = new THREE.Group();
   envGroup.name = 'DeepSpaceEnvironment';
 
@@ -238,7 +239,7 @@ export function createEnvironment(scene) {
   // -------------------------------------------------------------
   // 4. Distant Cosmic Dust & Nebulae (Restrained Deep-Space Palette)
   // -------------------------------------------------------------
-  const dustCount = 1400;
+  const dustCount = 360;
   const dustPositions = new Float32Array(dustCount * 3);
   const dustColors = new Float32Array(dustCount * 3);
 
@@ -281,10 +282,10 @@ export function createEnvironment(scene) {
 
   const nebulaTexture = createNebulaTexture();
   const dustMaterial = new THREE.PointsMaterial({
-    size: 180.0,
+    size: 100.0,
     vertexColors: true,
     transparent: true,
-    opacity: 0.12,
+    opacity: 0.16,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     map: nebulaTexture,
@@ -308,7 +309,8 @@ export function createEnvironment(scene) {
   }
 
   // Procedural star skybox (Milky Way, nebulae, deep star field) behind everything
-  const skybox = createSkybox(7);
+  // Baked into a cubemap once at startup for instant GPU sampling
+  const skybox = createSkybox(7, renderer);
   if (scene) scene.add(skybox.mesh);
 
   // -------------------------------------------------------------

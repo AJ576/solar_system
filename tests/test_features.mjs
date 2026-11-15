@@ -3,6 +3,8 @@ import { QualitySettings, QUALITY_PRESETS } from '../src/systems/qualitySettings
 import { HUD } from '../src/ui/hud.js';
 import { PhotoMode } from '../src/player/photoMode.js';
 import { generateSolarSystemData, buildSolarSystemMeshes } from '../src/systems/solarSystemGenerator.js';
+import { createSkybox } from '../src/visuals/skybox.js';
+import { createEnvironment } from '../src/visuals/environment.js';
 
 let passed = 0;
 let failed = 0;
@@ -361,6 +363,39 @@ console.log('\n[3. Photo Mode Cinematic Controls]');
   assert(mockGame.renderer.toneMappingExposure === 1.2, 'Renderer exposure restored');
   assert(camera.position.distanceTo(new THREE.Vector3(10, 20, 30)) < 1e-5, 'Camera position restored to pre-photo position');
   assert(mockGame.hudContainer.style.display === 'block', 'Gameplay HUD restored on exit');
+}
+
+console.log('\n[4. Baked Skybox & Deep Space Environment]');
+{
+  // Headless fallback
+  const skybox = createSkybox(42);
+  assert(skybox && skybox.mesh, 'createSkybox returns valid object with mesh');
+  assert(skybox.mesh.name === 'Skybox', 'Skybox mesh has correct name');
+  assert(skybox.mesh.renderOrder === -1000, 'Skybox renders behind all scene geometry');
+  assert(skybox.mesh.frustumCulled === false, 'Skybox is not frustum culled');
+  assert(skybox.mesh.material && skybox.mesh.material.isShaderMaterial, 'Skybox has ShaderMaterial');
+  assert(skybox.cubeRenderTarget === null, 'Headless skybox falls back to unbaked shader without renderer');
+
+  const testPos = new THREE.Vector3(100, 200, 300);
+  skybox.update(testPos);
+  assert(skybox.mesh.position.distanceTo(testPos) < 1e-5, 'skybox.update tracks camera position');
+
+  skybox.dispose();
+  assert(skybox.mesh.geometry !== null, 'Skybox disposed cleanly');
+
+  // Environment integration
+  const scene = new THREE.Scene();
+  const env = createEnvironment(scene);
+  assert(env.group && env.group.name === 'DeepSpaceEnvironment', 'Environment creates DeepSpaceEnvironment group');
+  assert(scene.children.includes(env.group), 'DeepSpaceEnvironment added to scene');
+  assert(env.bgStarfield && env.midStarfield, 'Environment includes multi-tiered starfields');
+  assert(env.ambientLight && env.ambientLight.name === 'SpaceAmbientLight', 'Environment includes space ambient light');
+
+  env.update(new THREE.Vector3(50, 60, 70));
+  assert(env.group.position.x === 50 && env.group.position.y === 60 && env.group.position.z === 70, 'Environment tracks camera position');
+
+  env.dispose();
+  assert(scene.children.length === 0, 'Environment disposes and removes all objects from scene');
 }
 
 console.log(`\nAll ${passed} feature tests passed successfully!`);

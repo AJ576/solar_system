@@ -79,8 +79,8 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
         vec3 ro = cameraPosition - uCenter;
         vec3 rd = normalize(vWorldPos - cameraPosition);
 
-        // From outside only the near side of the shell is shaded (the far side would double count)
-        bool outside = dot(ro, ro) > uAtmoRadius * uAtmoRadius;
+        float ro2 = dot(ro, ro);
+        bool outside = ro2 > uAtmoRadius * uAtmoRadius;
         if (outside && !gl_FrontFacing) discard;
 
         vec2 tA = raySphere(ro, rd, uAtmoRadius);
@@ -92,8 +92,13 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
         if (t1 <= t0) discard;
 
         float thickness = uAtmoRadius - uPlanetRadius;
+        float invThickness = 1.0 / thickness;
         int steps = clamp(uSteps, 4, 16);
         float ds = (t1 - t0) / float(steps);
+        float stepDepthFactor = (ds * invThickness) * uDensity;
+
+        // Precompute sun direction once per fragment instead of inside the 16-step inner loop
+        vec3 sunDir = normalize(uSunPosition - (ro + uCenter));
 
         float optical = 0.0;
         float dayAccum = 0.0;
@@ -102,12 +107,11 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
           if (i >= steps) break;
           vec3 p = ro + rd * (t0 + (float(i) + 0.5) * ds);
           float r = length(p);
-          float h = clamp((r - uPlanetRadius) / thickness, 0.0, 1.0);
+          float h = clamp((r - uPlanetRadius) * invThickness, 0.0, 1.0);
           float dens = exp(-h * uFalloff) * (1.0 - h);
-          float stepDepth = dens * ds / thickness * uDensity;
+          float stepDepth = dens * stepDepthFactor;
           optical += stepDepth;
 
-          vec3 sunDir = normalize(uSunPosition - (p + uCenter));
           float cosSun = dot(p / r, sunDir);
           // Soft terminator, and redder light where the sun is low
           float day = smoothstep(-0.2, 0.15, cosSun);
@@ -119,7 +123,7 @@ export function createAtmosphere({ planetRadius, config, sun = null }) {
         }
 
         // Rayleigh-ish phase plus a forward-scattering glow around the sun
-        vec3 sunDirCam = normalize(uSunPosition - cameraPosition);
+        vec3 sunDirCam = sunDir;
         float mu = dot(rd, sunDirCam);
         float phase = 0.75 * (1.0 + mu * mu) + 0.6 * pow(max(mu, 0.0), 12.0);
 

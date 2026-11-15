@@ -76,14 +76,19 @@ export function createTerrainMaterial(profile) {
       #include <color_fragment>
       vec3 tp = vTerrainLocalPos;
       float camDist = length(vViewPosition);
-      float tex = (tnNoise(tp * 0.08) - 0.5) * 0.14;
-      // Finer octaves only run where they are visible (each one is 8 hashes per pixel)
-      if (camDist < 60.0) {
-        tex += (tnNoise(tp * 0.9) - 0.5) * 0.12 * (1.0 - smoothstep(15.0, 60.0, camDist));
-        if (camDist < 6.0) {
-          tex += (tnNoise(tp * 9.0) - 0.5) * 0.12 * (1.0 - smoothstep(1.5, 6.0, camDist));
-          if (camDist < 0.6) {
-            tex += (tnNoise(tp * 80.0) - 0.5) * 0.10 * (1.0 - smoothstep(0.15, 0.6, camDist));
+      float tex = 0.0;
+      // Procedural surface noise octaves fade in progressively as the camera approaches;
+      // beyond 150u from surface, base noise is sub-pixel and skipped to save GPU fragment cycles.
+      if (camDist < 150.0) {
+        float baseWeight = 1.0 - smoothstep(60.0, 150.0, camDist);
+        tex = (tnNoise(tp * 0.08) - 0.5) * 0.14 * baseWeight;
+        if (camDist < 60.0) {
+          tex += (tnNoise(tp * 0.9) - 0.5) * 0.12 * (1.0 - smoothstep(15.0, 60.0, camDist));
+          if (camDist < 6.0) {
+            tex += (tnNoise(tp * 9.0) - 0.5) * 0.12 * (1.0 - smoothstep(1.5, 6.0, camDist));
+            if (camDist < 0.6) {
+              tex += (tnNoise(tp * 80.0) - 0.5) * 0.10 * (1.0 - smoothstep(0.15, 0.6, camDist));
+            }
           }
         }
       }
@@ -103,10 +108,9 @@ export function createTerrainMaterial(profile) {
  */
 export function bindTerrainChunk(mesh) {
   mesh.onBeforeRender = (renderer, scene, camera, geometry, material) => {
-    const u = material.userData.terrainUniforms;
+    const u = material.userData?.terrainUniforms;
     if (u) {
       u.uChunkOffset.value.copy(mesh.position);
-      material.uniformsNeedUpdate = true;
     }
   };
 }

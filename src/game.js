@@ -50,7 +50,7 @@ export class Game {
     this.renderer.toneMappingExposure = 1.0;
 
     // 2. Background, local dust, ship
-    this.environment = createEnvironment(this.scene);
+    this.environment = createEnvironment(this.scene, this.renderer);
     this.spaceDust = new SpaceDust(this.scene, 800, 4.5, 15);
 
     this.spaceship = createSpaceship();
