@@ -67,32 +67,40 @@ export class PhotoMode {
         <div class="photo-grid-line photo-grid-h2"></div>
         <div class="photo-grid-line photo-grid-v1"></div>
         <div class="photo-grid-line photo-grid-v2"></div>
+        <div class="photo-corner photo-corner--tl"></div>
+        <div class="photo-corner photo-corner--tr"></div>
+        <div class="photo-corner photo-corner--bl"></div>
+        <div class="photo-corner photo-corner--br"></div>
       </div>
       <div class="photo-flash"></div>
       <div class="photo-hud">
         <div class="photo-toolbar">
-          <div class="photo-title">Photo Mode</div>
+          <div class="photo-title">Photo <em>mode</em></div>
           <div class="photo-controls-group">
-            <label class="photo-label">FOV <span data-ref="fovVal">62°</span></label>
-            <input type="range" min="15" max="100" value="62" class="photo-slider" data-ref="fovSlider">
+            <label class="photo-label">FOV <span class="num" data-ref="fovVal">62°</span></label>
+            <input type="range" min="15" max="100" value="62" class="photo-slider" data-ref="fovSlider" aria-label="Field of view">
           </div>
           <div class="photo-controls-group">
-            <label class="photo-label">Roll <span data-ref="rollVal">0°</span></label>
-            <input type="range" min="-45" max="45" value="0" class="photo-slider" data-ref="rollSlider">
+            <label class="photo-label">Roll <span class="num" data-ref="rollVal">0°</span></label>
+            <input type="range" min="-45" max="45" value="0" class="photo-slider" data-ref="rollSlider" aria-label="Camera roll">
           </div>
           <div class="photo-controls-group">
-            <label class="photo-label">Exposure <span data-ref="expVal">1.0x</span></label>
-            <input type="range" min="0.4" max="2.5" step="0.1" value="1.0" class="photo-slider" data-ref="expSlider">
+            <label class="photo-label">Exposure <span class="num" data-ref="expVal">1.0x</span></label>
+            <input type="range" min="0.4" max="2.5" step="0.1" value="1.0" class="photo-slider" data-ref="expSlider" aria-label="Exposure">
           </div>
           <div class="photo-actions">
-            <button class="hud-btn" data-ref="btnGrid" title="Toggle rule-of-thirds grid">Grid</button>
-            <button class="hud-btn" data-ref="btnHideUi" title="Hide UI for clean view (H)">Hide UI</button>
-            <button class="hud-btn hud-btn--primary" data-ref="btnSnap" title="Take photo and save PNG (Space)">Capture Photo</button>
-            <button class="hud-btn" data-ref="btnExit" title="Exit Photo Mode (P or Esc)">Exit (P)</button>
+            <button class="hud-btn is-active" data-ref="btnGrid" title="Toggle rule-of-thirds grid">Grid</button>
+            <button class="hud-btn" data-ref="btnHideUi" title="Hide UI for clean view (H)">Hide UI <kbd>H</kbd></button>
+            <button class="hud-btn hud-btn--primary" data-ref="btnSnap" title="Take photo and save PNG (Space)">Capture <kbd>Space</kbd></button>
+            <button class="hud-btn" data-ref="btnExit" title="Exit Photo Mode (P or Esc)">Exit <kbd>P</kbd></button>
           </div>
         </div>
         <div class="photo-hints">
-          WASD Fly • QE Up/Down • Shift Boost • Right Click / Drag to Look • Scroll to Zoom
+          <span><kbd>WASD</kbd> Fly</span>
+          <span><kbd>Q</kbd><kbd>E</kbd> Down / up</span>
+          <span><kbd>Shift</kbd> Faster</span>
+          <span><kbd>Drag</kbd> Look</span>
+          <span><kbd>Scroll</kbd> Zoom</span>
         </div>
       </div>
     `;
@@ -270,6 +278,7 @@ export class PhotoMode {
     this.overlay.style.display = 'block';
     this.hudEl.style.display = 'flex';
     this.gridEl.style.display = this.gridVisible ? 'block' : 'none';
+    this.btnGrid.classList.toggle('is-active', this.gridVisible);
 
     // Hide gameplay HUD
     if (this.game.hudContainer) {

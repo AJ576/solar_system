@@ -17,6 +17,7 @@ import { updateCelestialShadows, getCelestialShadowFactor, getCelestialPlanetshi
 import { ShipContactShadow } from './visuals/shipShadow.js';
 import { QualitySettings } from './systems/qualitySettings.js';
 import { PhotoMode } from './player/photoMode.js';
+import { SURFACE_GRAVITY } from './utils/scale.js';
 
 // G lands the ship below this altitude and speed
 const ASSIST_ALTITUDE = 3;
@@ -187,7 +188,7 @@ export class Game {
 
     this.bodies.sample(true);
     this.targeting.reset(`planet_${index}`);
-    this.hud.setTargetList(this.targeting.getTargetList());
+    this.hud.setTargetList(this.targeting.getTargetList(), this.systemData);
 
     // Initialize terrain LOD for the initial viewpoint
     this.updateTerrainLODs();
@@ -716,15 +717,44 @@ export class Game {
 
     // E. HUD
     const telemetry = this.controls.getTelemetry();
+    const lightState = nearest?.body ? this._surfaceLightState(this.camera.position, nearest.body) : { near: 0, sun: 1 };
+    const shadowFactor = nearest?.body && lightState.near > 0 ? this._getBodyShadowFactor(nearest.body, this.camera.position) : 1.0;
+    let sunPhase = null;
+    if (nearest?.body && nearest.body.kind !== 'star' && lightState.near > 0) {
+      if (shadowFactor < 0.35 && lightState.sun > 0.05) sunPhase = 'Eclipse';
+      else if (lightState.sun > 0.12) sunPhase = 'Daylight';
+      else if (lightState.sun > -0.15) sunPhase = 'Twilight';
+      else sunPhase = 'Night';
+    }
+
     if (this.mode === 'foot') {
       telemetry.speed = this.onFoot.getSpeed();
       telemetry.throttle = 0;
       telemetry.pointerLocked = typeof document !== 'undefined' && !!document.pointerLockElement;
+      telemetry.foot = {
+        bodyName: this.onFoot.body?.name || null,
+        variant: this.onFoot.body?.terrainProfile?.variant || null,
+        grounded: this.onFoot.grounded,
+        swimming: this.onFoot.swimming,
+        inLava: this.onFoot.inLava,
+        running: !!this.onFoot.keys.run,
+        gravityG: this.onFoot.gravity / SURFACE_GRAVITY,
+        sunPhase,
+        shipDist: this._distanceToParkedShip(),
+        shipWorldPos: ship.position
+      };
     } else if (this.mode !== 'flight') {
       telemetry.speed = 0;
     }
+    telemetry.shipPos = ship.position;
     telemetry.nearest = nearest && this.mode !== 'foot'
-      ? { name: nearest.body.name, radius: nearest.body.radius, altitude: nearest.altitude }
+      ? {
+          name: nearest.body.name,
+          radius: nearest.body.radius,
+          altitude: nearest.altitude,
+          hasTerrain: !!nearest.body.terrainProfile?.hasTerrain,
+          sunPhase
+        }
       : null;
     const targetTelemetry = this.targeting.getTelemetry(
       this.mode === 'foot' ? this.camera.position : ship.position,
@@ -732,7 +762,7 @@ export class Game {
     );
     this.hud.setMode(this.mode);
     this._updatePrompt(nearest);
-    this.hud.update(telemetry, targetTelemetry, this.hyperspace.getState(), this.systemData, this.camera);
+    this.hud.update(telemetry, targetTelemetry, this.hyperspace.getState(), this.systemData, this.camera, this.bodies.bodies);
 
     this.renderer.render(this.scene, this.camera);
   }

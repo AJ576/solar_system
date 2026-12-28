@@ -1,0 +1,6 @@
+Fonts bundled with the HUD. All are licensed under the SIL Open Font License 1.1
+(https://openfontlicense.org), downloaded from Google Fonts (latin subset, woff2).
+
+- Big Shoulders Display (Copyright 2019 The Big Shoulders Project Authors), variable wght 100–900
+- Martian Mono          (Copyright 2021 The Martian Mono Project Authors), variable wdth 75–112.5, wght 100–800
+- Archivo               (Copyright 2019 The Archivo Project Authors), variable wdth 62–125, wght 100–900

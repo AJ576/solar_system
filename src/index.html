@@ -4,15 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Galactic Cruise</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <div class="loader" id="loader" role="status" aria-live="polite">
-      <div class="loader__title">Galactic Cruise</div>
-      <div class="loader__ring" aria-hidden="true"></div>
+      <svg class="loader__orrery" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="loader__ring loader__ring--outer" cx="60" cy="60" r="52" />
+        <circle class="loader__ring loader__ring--mid" cx="60" cy="60" r="34" />
+        <circle class="loader__ring loader__ring--inner" cx="60" cy="60" r="18" />
+        <circle class="loader__star" cx="60" cy="60" r="3.5" />
+        <g class="loader__planet loader__planet--a">
+          <circle cx="60" cy="26" r="2.2" />
+        </g>
+        <g class="loader__planet loader__planet--b">
+          <circle cx="112" cy="60" r="2.8" />
+        </g>
+      </svg>
+      <div class="loader__kicker">Celestial Survey · Procedural Almanac</div>
+      <div class="loader__title">Galactic <em>Cruise</em></div>
+      <div class="loader__line" aria-hidden="true"><i></i></div>
       <div class="loader__status" id="loader-status">Charting the stars…</div>
     </div>
     <canvas class="threejs"></canvas>

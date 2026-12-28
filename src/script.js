@@ -24,6 +24,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   await wait(900);
 
   loader?.classList.add('is-done');
+  window.gameInstance.hud.root?.classList.add('is-ready');
   await wait(600);
   loader?.remove();
   window.gameInstance.hud.showHelp();

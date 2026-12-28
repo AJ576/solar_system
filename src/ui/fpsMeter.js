@@ -1,11 +1,9 @@
 /**
- * FpsMeter — lightweight performance overlay.
+ * FpsMeter — restrained optical performance readout.
  *
- * Runs its own requestAnimationFrame loop so it measures the real display
- * cadence regardless of game mode. Shows current FPS, average frame time,
- * the "1% low" FPS (worst frames over the last ~2s) and a frame-time graph.
- *
- * Enabled state is persisted in localStorage.
+ * Measures the real display cadence in its own requestAnimationFrame loop.
+ * Uses redundant text labels alongside color ("SMOOTH" / "FAIR" / "LOW")
+ * so status is never conveyed by color alone.
  */
 
 const STORAGE_KEY = 'solar.showFps';
@@ -20,17 +18,20 @@ export class FpsMeter {
     this.el.style.display = 'none';
     this.el.innerHTML = `
       <div class="hud-fps__row">
-        <span class="hud-fps__value num" data-fps>--</span><span class="hud-fps__unit">FPS</span>
+        <span class="hud-fps__value num" data-fps>--</span>
+        <span class="hud-fps__unit">FPS</span>
+        <span class="hud-fps__tag" data-tag>--</span>
       </div>
       <div class="hud-fps__meta num" data-meta>-- ms · 1% low --</div>
-      <canvas class="hud-fps__graph" width="${HISTORY}" height="28"></canvas>
+      <canvas class="hud-fps__graph" width="${HISTORY}" height="26"></canvas>
     `;
     container.appendChild(this.el);
 
     this.fpsEl = this.el.querySelector('[data-fps]');
+    this.tagEl = this.el.querySelector('[data-tag]');
     this.metaEl = this.el.querySelector('[data-meta]');
     this.canvas = this.el.querySelector('canvas');
-    this.ctx = this.canvas.getContext('2d');
+    this.ctx = this.canvas?.getContext?.('2d') || null;
 
     this.times = new Float32Array(HISTORY);
     this.index = 0;
@@ -64,8 +65,10 @@ export class FpsMeter {
       this.frames = 0;
       this.last = performance.now();
       this.lastText = this.last;
-      this.rafId = requestAnimationFrame(this._tick);
-    } else {
+      if (typeof requestAnimationFrame === 'function') {
+        this.rafId = requestAnimationFrame(this._tick);
+      }
+    } else if (typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.rafId);
     }
   }
@@ -76,7 +79,6 @@ export class FpsMeter {
 
     const dt = now - this.last;
     this.last = now;
-    // Skip huge gaps (tab hidden / debugger) so they don't poison the stats
     if (dt <= 0 || dt > 1000) return;
 
     this.times[this.index] = dt;
@@ -99,7 +101,6 @@ export class FpsMeter {
     const sorted = Array.from(this.times.subarray(0, n)).sort((a, b) => b - a);
     for (let i = 0; i < n; i++) sum += sorted[i];
     const avgMs = sum / n;
-    // 1% low: average of the slowest 1% of frames (at least one frame)
     const k = Math.max(1, Math.floor(n * 0.01));
     let worst = 0;
     for (let i = 0; i < k; i++) worst += sorted[i];
@@ -107,28 +108,39 @@ export class FpsMeter {
 
     this.fpsEl.textContent = Math.round(fps);
     this.metaEl.textContent = `${avgMs.toFixed(1)} ms · 1% low ${Math.round(low)}`;
-    this.el.dataset.level = fps >= 50 ? 'good' : fps >= 30 ? 'ok' : 'bad';
+
+    const level = fps >= 50 ? 'good' : fps >= 30 ? 'ok' : 'bad';
+    this.el.dataset.level = level;
+    if (this.tagEl) {
+      this.tagEl.textContent = level === 'good' ? 'SMOOTH' : level === 'ok' ? 'FAIR' : 'LOW';
+    }
   }
 
   _drawGraph() {
+    if (!this.ctx || !this.canvas) return;
     const { ctx, canvas } = this;
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // 60 FPS / 30 FPS reference lines
-    ctx.fillStyle = 'rgba(238,240,244,0.14)';
+    // Subtle 60 / 30 FPS etched guide lines
+    ctx.fillStyle = 'rgba(242, 238, 230, 0.16)';
     for (const ms of [1000 / 60, 1000 / 30]) {
       const y = Math.round(h - (ms / GRAPH_MAX_MS) * h) + 0.5;
       ctx.fillRect(0, y, w, 1);
     }
+
+    const cb = this.el.closest?.('.hud')?.dataset?.palette === 'cb';
+    const cGood = cb ? '#f2eee6' : '#f2eee6';
+    const cOk = cb ? '#5cb8ff' : '#d9b66c';
+    const cBad = cb ? '#ff9130' : '#e8633a';
 
     const n = this.count;
     const start = (this.index - n + HISTORY) % HISTORY;
     for (let i = 0; i < n; i++) {
       const ms = this.times[(start + i) % HISTORY];
       const bh = Math.max(1, Math.min(h, (ms / GRAPH_MAX_MS) * h));
-      ctx.fillStyle = ms <= 20 ? '#7fd49a' : ms <= 34 ? '#e8b872' : '#ef7b67';
+      ctx.fillStyle = ms <= 20 ? cGood : ms <= 34 ? cOk : cBad;
       ctx.fillRect(w - n + i, h - bh, 1, bh);
     }
   }
